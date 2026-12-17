@@ -25,9 +25,10 @@ test('form-test WebSocket flow allows final review before generating a PHQ-9 rep
     assert.equal(ready, true, 'server started');
     const page = await (await fetch(`${base}/`)).text();
     assert.match(page, /Assessments/);
-    assert.match(page, /Prescribe Test/);
-    assert.match(page, /View Test Reports/);
-    assert.match(page, /workspace\/app\.js/);
+    assert.match(page, /id="root"/);
+    assert.match(page, /react\/app\.js/);
+    assert.equal((await fetch(`${base}/react/app.js`)).status, 200);
+    assert.equal((await fetch(`${base}/react/app.css`)).status, 200);
     assert.equal((await fetch(`${base}/clinic.css`)).status, 200);
     assert.equal((await fetch(`${base}/clinic-recommend.css`)).status, 200);
     assert.equal((await fetch(`${base}/clinic.js`)).status, 200);
@@ -35,7 +36,7 @@ test('form-test WebSocket flow allows final review before generating a PHQ-9 rep
     assert.equal((await fetch(`${base}/workspace-analytics-charts.js`)).status, 200);
     assert.equal((await fetch(`${base}/workspace-language-guard.js`)).status, 200);
     assert.equal((await fetch(`${base}/analytics.css`)).status, 404);
-    assert.match(page, /Patient analytics/);
+    // React-rendered controls and navigation are covered by the browser workflow test.
     const emptyOverview = await (await fetch(`${base}/api/analytics/overview`)).json();
     assert.equal(emptyOverview.totals.prescribed, 0);
     assert.equal(emptyOverview.totals.completionRate, null);

@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "dev": "node scripts/frontend/dev.mjs",
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "node --test",
     "import:assessments": "node scripts/assessments/import-catalogue.mjs",
@@ -18,7 +18,12 @@
     "db:backup": "node --env-file-if-exists=.env scripts/database/backup-patients.mjs",
     "reports:install-browser": "playwright-core install chromium",
     "reports:preview": "node scripts/assessments/preview-report.mjs",
-    "reports:validate": "node scripts/assessments/validate-reporting.mjs"
+    "reports:validate": "node scripts/assessments/validate-reporting.mjs",
+    "build": "node scripts/frontend/build.mjs",
+    "build:watch": "node scripts/frontend/build.mjs --watch",
+    "prestart": "npm run build",
+    "pretest": "npm run build",
+    "test:frontend": "npm run build && node --test test/react-frontend.test.js"
   },
   "dependencies": {
     "@google/genai": "2.32.0",

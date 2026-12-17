@@ -1,5 +1,7 @@
 // Public URLs are allowlisted. Old page links remain compatible after file moves.
 export const STATIC_ASSETS = Object.freeze({
+  "/react/app.js": "react/app.js",
+  "/react/app.css": "react/app.css",
   "/workspace/patient-records.js": "workspace/patient-records.js",
   "/": "workspace/index.html",
   "/app.js": "legacy/app.js",

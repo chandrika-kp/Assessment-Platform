@@ -112,3 +112,7 @@ See [cleanup notes](docs/CLEANUP.md) for moved files, removed obsolete assets, p
 ## Local JSON reports
 
 Patient analytics now includes a selected-visit report preview and a downloadable PDF, generated from saved JSON definitions and patient answers. See [report setup, use and limitations](docs/JSON_REPORTING.md) and [the 44 explicit source-coverage gaps](docs/REPORTING_COVERAGE.md). All 186 definitions remain clinically unvalidated; normal reports keep draft scoring disabled.
+
+## React frontend
+
+The current workspace and patient session UI use React. Run `npm run dev` for frontend and backend watching, or `npm start` to build and serve. See [React frontend](docs/REACT_FRONTEND.md) for components, build and compatibility details.
