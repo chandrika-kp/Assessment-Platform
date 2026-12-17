@@ -19,6 +19,13 @@ export function validateDeploymentEnvironment(env = process.env, { requireDataba
         url.searchParams.get('sslmode') !== 'verify-full') {
       throw new Error('DATABASE_URL must be a PostgreSQL URL with sslmode=verify-full.');
     }
+    if (env.REPORT_CONFIGURATION_TRIAL === 'true' &&
+        (decodeURIComponent(url.pathname.slice(1)) !== 'assessment_config_prototype' || env.VERCEL || env.NODE_ENV === 'production')) {
+      throw new Error('Report configuration trial is restricted to the local assessment_config_prototype database.');
+    }
+  }
+  if (env.REPORT_CONFIGURATION_TRIAL === 'true' && !env.DATABASE_URL) {
+    throw new Error('Report configuration trial requires PostgreSQL.');
   }
 }
 

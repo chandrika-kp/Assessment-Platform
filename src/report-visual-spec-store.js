@@ -47,7 +47,10 @@ export function openReportVisualSpecStore({ pool, path, schema = 'pod_assessment
           import_hash TEXT PRIMARY KEY, manifest TEXT NOT NULL, imported_at TEXT NOT NULL);`);
     },
 
-    async importSpecs({ importHash, manifest, records }) {
+    async importSpecs({ importHash, manifest, records, activate = true }) {
+      if (activate && records.some(record => record.schemaVersion === 'assessment-report-config/2.0.0')) {
+        throw new Error('Authoring configurations must be imported as inactive drafts.');
+      }
       const client = pool ? await pool.connect() : null;
       let added = 0;
       try {
@@ -66,7 +69,7 @@ export function openReportVisualSpecStore({ pool, path, schema = 'pod_assessment
               JSON.stringify(record.validation), new Date().toISOString()], client);
             added++;
           }
-          await query(`INSERT INTO ${table('assessment_report_visual_specs')}
+          if (activate) await query(`INSERT INTO ${table('assessment_report_visual_specs')}
             (assessment_id,active_visual_spec_version_id,updated_at) VALUES ($1,$2,$3)
             ON CONFLICT(assessment_id) DO UPDATE SET
               active_visual_spec_version_id=excluded.active_visual_spec_version_id,
@@ -77,11 +80,27 @@ export function openReportVisualSpecStore({ pool, path, schema = 'pod_assessment
           VALUES ($1,$2::jsonb,$3) ON CONFLICT(import_hash) DO NOTHING`,
         [importHash, JSON.stringify(manifest), new Date().toISOString()], client);
         if (pool) await client.query('COMMIT'); else db.exec('COMMIT');
-        return { added, unchanged: records.length - added, active: records.length };
+        return { added, unchanged: records.length - added, active: activate ? records.length : 0 };
       } catch (error) {
         if (pool) await client.query('ROLLBACK'); else db.exec('ROLLBACK');
         throw error;
       } finally { client?.release(); }
+    },
+
+    async latestDraftConfiguration(assessmentId, assessmentVersionId) {
+      const [row] = await query(`SELECT id FROM ${table('report_visual_spec_versions')}
+        WHERE assessment_id=$1 AND assessment_version_id=$2 AND schema_version=$3 AND status=$4
+        ORDER BY imported_at DESC, id DESC LIMIT 1`,
+      [assessmentId, assessmentVersionId, 'assessment-report-config/2.0.0', 'source_specific_draft']);
+      return row ? this.getDraftConfiguration(row.id) : null;
+    },
+
+    async getDraftConfiguration(id) {
+      const [row] = await query(`SELECT id, assessment_id, assessment_version_id, source_spec, validation
+        FROM ${table('report_visual_spec_versions')} WHERE id=$1 AND schema_version=$2 AND status=$3`,
+      [id, 'assessment-report-config/2.0.0', 'source_specific_draft']);
+      return row ? { id: row.id, assessmentId: row.assessment_id, assessmentVersionId: row.assessment_version_id,
+        config: decode(row.source_spec), validation: decode(row.validation) } : null;
     },
 
     async activeSpecs() {

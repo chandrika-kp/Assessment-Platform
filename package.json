@@ -46,7 +46,8 @@
     "db:migrate:patients": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate-patient-storage.mjs",
     "patient:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-patient-json.mjs",
     "report-visual:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-report-visual-spec.mjs",
-    "report-visual:import-all": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-all-report-visual-specs.mjs"
+    "report-visual:import-all": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-all-report-visual-specs.mjs",
+    "report-config:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-report-configurations.mjs"
   },
   "dependencies": {
     "@google/genai": "2.32.0",

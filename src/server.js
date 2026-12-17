@@ -17,6 +17,7 @@ import { getDefinition, listDefinitions, useStoredDefinitions, useStoredReportPr
 import { openAssessmentLibrary } from './assessment-library-store.js';
 import { openReportProfileStore } from './report-profile-store.js';
 import { openReportVisualSpecStore } from './report-visual-spec-store.js';
+import { applyReportConfiguration } from './report-configuration.js';
 import { publicDefinition, publicSession } from './assessment-content.js';
 import { assetPath } from './assessment-assets.js';
 import { buildDefinitionReport, definitionReportHtml } from './definition-report.js';
@@ -259,7 +260,13 @@ const server = http.createServer(async (request, response) => {
     if (state.status !== 'completed') return json(response, 409, { error: 'Complete the assessment before generating a report.' });
     const patient = await getRuntimePatient(state.demoPatientId);
     const stateWithPatient = patient ? { ...state, patientDetails: patient.demographics } : state;
-    const report = buildDefinitionReport(stateWithPatient, await definitionStore.patientSessions(state.demoPatientId));
+    let report = buildDefinitionReport(stateWithPatient, await definitionStore.patientSessions(state.demoPatientId),
+      { useLegacyVisuals: process.env.REPORT_CONFIGURATION_TRIAL !== 'true' });
+    if (process.env.REPORT_CONFIGURATION_TRIAL === 'true') {
+      const record = await reportVisualSpecStore.latestDraftConfiguration(state.formId, state.formSnapshot?.versionId);
+      try { report = applyReportConfiguration(record, report, state.formSnapshot); }
+      catch (error) { return json(response, 409, { error: error.message }); }
+    }
     if (definitionReportRoute[2] === 'json') return json(response, 200, report);
     if (definitionReportRoute[2] === 'pdf') {
       try {
@@ -981,6 +988,10 @@ async function handleDraftConnection(socket, request) {
 }
 
 if (postgres) {
+  if (process.env.REPORT_CONFIGURATION_TRIAL === 'true') {
+    const { rows } = await postgres.pool.query('SELECT current_database() AS name');
+    if (rows[0].name !== 'assessment_config_prototype') throw new Error('Report trial database mismatch.');
+  }
   if (process.env.ASSESSMENT_DATABASE_NAME) {
     const { rows } = await postgres.pool.query('SELECT current_database() AS name');
     if (rows[0].name !== process.env.ASSESSMENT_DATABASE_NAME) throw new Error('Connected database does not match ASSESSMENT_DATABASE_NAME.');
@@ -1001,9 +1012,9 @@ if (!postgres && process.env.ASSESSMENT_LIBRARY_FILE) {
 const storedLibraryLoaded = storedDefinitions.length > 0;
 const fileLibraryLoaded = exportedDefinitions.length > 0;
 useStoredDefinitions([...new Map([...exportedDefinitions, ...storedDefinitions].map(d => [d.id, d])).values()]);
-const storedReportProfiles = await reportProfileStore.activeProfiles();
+const storedReportProfiles = process.env.REPORT_CONFIGURATION_TRIAL === 'true' ? [] : await reportProfileStore.activeProfiles();
 const loadedReportProfiles = useStoredReportProfiles(storedReportProfiles);
-const storedReportVisualSpecs = await reportVisualSpecStore.activeSpecs();
+const storedReportVisualSpecs = process.env.REPORT_CONFIGURATION_TRIAL === 'true' ? [] : await reportVisualSpecStore.activeSpecs();
 const loadedReportVisualSpecs = useStoredReportVisualSpecs(storedReportVisualSpecs);
 phq9GraphDefinition = getDefinition(phq9Id);
 if (!postgres) await definitionStore.initialize();
@@ -1018,7 +1029,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(postgres ? `PostgreSQL database: connected (schema ${postgres.schema})` : `Explicit SQLite test database: ${dbPath}`);
     console.log(`Assessment library: ${storedLibraryLoaded ? 'versioned database definitions' : fileLibraryLoaded ? 'exported JSON definitions' : 'legacy bundled definitions; run library:import to upgrade'}`);
     console.log(`Report profiles: ${loadedReportProfiles} versioned database profiles`);
-    console.log(`Report visual specs: ${loadedReportVisualSpecs} versioned database specs`);
+    console.log(process.env.REPORT_CONFIGURATION_TRIAL === 'true' ? 'Report renderer: individual JSONB configurations (draft test mode)' : `Report visual specs: ${loadedReportVisualSpecs} versioned database specs`);
   });
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
